@@ -1,11 +1,38 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, SafeAreaView, StatusBar, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  SafeAreaView,
+  StatusBar,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Alert,
+} from 'react-native';
 import Colors from '../../constants/Colors';
+import { useAuthStore } from '../../store/authStore';
 
 export default function LoginScreen({ navigation }: any) {
   const [clientId, setClientId] = useState('');
   const [password, setPassword] = useState('');
-  const handleLogin = () => navigation.navigate('Otp');
+  const { login, isLoading } = useAuthStore();
+
+  const handleLogin = async () => {
+    if (!clientId.trim() || !password.trim()) {
+      Alert.alert('Error', 'Please enter username and password');
+      return;
+    }
+    try {
+      await login(clientId.trim(), password.trim());
+      navigation.replace('Main');
+    } catch (error: any) {
+      Alert.alert('Login Failed', error?.response?.data?.detail || 'Invalid credentials');
+    }
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor={Colors.primary} />
@@ -15,33 +42,58 @@ export default function LoginScreen({ navigation }: any) {
             <Text style={styles.logoText}>KOTAK</Text>
             <Text style={styles.neoText}>NEO</Text>
           </View>
+
           <View style={styles.card}>
             <Text style={styles.heading}>Welcome to Kotak Neo</Text>
             <Text style={styles.subHeading}>India's most advanced trading app</Text>
+
             <View style={styles.inputRow}>
-              <TextInput style={styles.input} placeholder="Client ID / PAN" placeholderTextColor={Colors.gray} autoCapitalize="characters" value={clientId} onChangeText={setClientId} />
+              <TextInput
+                style={styles.input}
+                placeholder="Username"
+                placeholderTextColor={Colors.gray}
+                autoCapitalize="none"
+                value={clientId}
+                onChangeText={setClientId}
+                editable={!isLoading}
+              />
             </View>
+
             <View style={styles.inputRow}>
-              <TextInput style={styles.input} placeholder="Password" placeholderTextColor={Colors.gray} secureTextEntry value={password} onChangeText={setPassword} />
+              <TextInput
+                style={styles.input}
+                placeholder="Password"
+                placeholderTextColor={Colors.gray}
+                secureTextEntry
+                value={password}
+                onChangeText={setPassword}
+                editable={!isLoading}
+              />
             </View>
-            <TouchableOpacity style={styles.loginBtn} onPress={handleLogin}>
-              <Text style={styles.loginBtnText}>Login</Text>
+
+            <TouchableOpacity style={[styles.loginBtn, isLoading && { opacity: 0.7 }]} onPress={handleLogin} disabled={isLoading}>
+              <Text style={styles.loginBtnText}>{isLoading ? 'Logging in...' : 'Login'}</Text>
             </TouchableOpacity>
+
             <TouchableOpacity style={styles.forgotBtn}>
               <Text style={styles.forgotText}>Forgot Password?</Text>
             </TouchableOpacity>
+
             <View style={styles.dividerRow}>
               <View style={styles.line} />
               <Text style={styles.orText}>OR</Text>
               <View style={styles.line} />
             </View>
+
             <TouchableOpacity style={styles.secondaryBtn}>
               <Text style={styles.secondaryBtnText}>Login with Biometrics</Text>
             </TouchableOpacity>
+
             <TouchableOpacity style={styles.secondaryBtn}>
               <Text style={styles.secondaryBtnText}>Login with MPIN</Text>
             </TouchableOpacity>
           </View>
+
           <View style={styles.footer}>
             <Text style={styles.footerText}>New to Kotak Neo?</Text>
             <TouchableOpacity>

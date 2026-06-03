@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,29 +7,68 @@ import {
   TouchableOpacity,
   SafeAreaView,
   StatusBar,
+  ActivityIndicator,
 } from 'react-native';
 import Colors from '../../constants/Colors';
+import api, { endpoints } from '../../api/client';
+import type { OptionChainResponse, OptionStrike } from '../../types';
 
-const strikes = [46500, 46600, 46700, 46800, 46900, 47000, 47100, 47200, 47300, 47400];
+export default function OptionChainScreen({ route, navigation }: any) {
+  const symbol = route?.params?.symbol || 'BANKNIFTY';
+  const [expiries, setExpiries] = useState<string[]>([]);
+  const [selectedExpiry, setSelectedExpiry] = useState<string | null>(null);
+  const [chainData, setChainData] = useState<OptionChainResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedStrike, setSelectedStrike] = useState<number | null>(null);
 
-const optionData: Record<number, { ceLtp: number; ceOIVol: number; cePct: number; peLtp: number; peOIVol: number; pePct: number; pcr: number }> = {
-  46500: { ceLtp: 342.5, ceOIVol: 12500, cePct: 1.25, peLtp: 185.2, peOIVol: 8900, pePct: -0.85, pcr: 0.71 },
-  46600: { ceLtp: 275.8, ceOIVol: 9800, cePct: 2.15, peLtp: 210.5, peOIVol: 11200, pePct: 1.45, pcr: 1.14 },
-  46700: { ceLtp: 215.4, ceOIVol: 15600, cePct: 3.45, peLtp: 245.8, peOIVol: 14500, pePct: 2.12, pcr: 0.93 },
-  46800: { ceLtp: 165.9, ceOIVol: 18300, cePct: -1.25, peLtp: 285.4, peOIVol: 16800, pePct: 1.85, pcr: 0.92 },
-  46900: { ceLtp: 120.5, ceOIVol: 21400, cePct: -2.85, peLtp: 330.2, peOIVol: 19800, pePct: 2.56, pcr: 0.92 },
-  47000: { ceLtp: 85.25, ceOIVol: 28500, cePct: -4.15, peLtp: 385.9, peOIVol: 24500, pePct: 3.12, pcr: 0.86 },
-  47100: { ceLtp: 55.8, ceOIVol: 32200, cePct: -5.45, peLtp: 445.5, peOIVol: 28500, pePct: 2.85, pcr: 0.88 },
-  47200: { ceLtp: 32.4, ceOIVol: 19800, cePct: -6.85, peLtp: 510.8, peOIVol: 18200, pePct: 1.95, pcr: 0.92 },
-  47300: { ceLtp: 18.5, ceOIVol: 12500, cePct: -8.25, peLtp: 580.4, peOIVol: 11200, pePct: 1.25, pcr: 0.90 },
-  47400: { ceLtp: 9.85, ceOIVol: 8900, cePct: -9.85, peLtp: 650.2, peOIVol: 7800, pePct: 0.85, pcr: 0.88 },
-};
+  const fetchExpiries = useCallback(async () => {
+    try {
+      const { data } = await api.get<string[]>(`${endpoints.market.expiries}?symbol=${symbol}`);
+      setExpiries(data);
+      if (data.length > 0 && !selectedExpiry) {
+        setSelectedExpiry(data[0]);
+      }
+    } catch (e) {
+      console.error('Expiries fetch error:', e);
+    }
+  }, [symbol, selectedExpiry]);
 
-const expiryList = ['06 Jun 2025', '13 Jun 2025', '20 Jun 2025', '27 Jun 2025'];
+  const fetchChain = useCallback(async () => {
+    if (!selectedExpiry) return;
+    setIsLoading(true);
+    setError(null);
+    try {
+      const { data } = await api.get<OptionChainResponse>(
+        `${endpoints.market.optionChain}?symbol=${symbol}&expiry=${selectedExpiry}&exchange_segment=nse_fo&market=india`
+      );
+      setChainData(data);
+      if (data.strikes?.length > 0 && !selectedStrike) {
+        const atm = data.strikes.reduce((prev: OptionStrike, curr: OptionStrike) =>
+          Math.abs(curr.strike_price - (data.underlying_ltp || 0)) < Math.abs(prev.strike_price - (data.underlying_ltp || 0))
+            ? curr
+            : prev,
+          data.strikes[0]
+        );
+        setSelectedStrike(atm.strike_price);
+      }
+    } catch (e: any) {
+      setError(e?.response?.data?.message || 'Failed to load option chain');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [symbol, selectedExpiry, selectedStrike]);
 
-export default function OptionChainScreen({ navigation }: any) {
-  const [selectedExpiry, setSelectedExpiry] = useState(expiryList[0]);
-  const [selectedStrike, setSelectedStrike] = useState(47000);
+  useEffect(() => {
+    fetchExpiries();
+  }, [fetchExpiries]);
+
+  useEffect(() => {
+    fetchChain();
+  }, [selectedExpiry]);
+
+  const underlyingLtp = chainData?.underlying_ltp || 0;
+  const displaySymbol = symbol.toUpperCase();
 
   return (
     <SafeAreaView style={styles.container}>
@@ -40,8 +79,8 @@ export default function OptionChainScreen({ navigation }: any) {
             <Text style={{ fontSize: 22, color: Colors.white }}>❮</Text>
           </TouchableOpacity>
           <View style={{ alignItems: 'center', flex: 1 }}>
-            <Text style={styles.headerTitle}>BANKNIFTY</Text>
-            <Text style={styles.headerSub}>47,890.20 (+0.45%)</Text>
+            <Text style={styles.headerTitle}>{displaySymbol}</Text>
+            <Text style={styles.headerSub}>{underlyingLtp > 0 ? `${underlyingLtp.toLocaleString()}` : 'Loading...'}</Text>
           </View>
           <TouchableOpacity>
             <Text style={{ fontSize: 18 }}>🔍</Text>
@@ -53,7 +92,7 @@ export default function OptionChainScreen({ navigation }: any) {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.expiryRow}
         >
-          {expiryList.map((exp) => (
+          {expiries.map((exp) => (
             <TouchableOpacity
               key={exp}
               onPress={() => setSelectedExpiry(exp)}
@@ -75,55 +114,80 @@ export default function OptionChainScreen({ navigation }: any) {
         </ScrollView>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <Text style={styles.strikeTitle}>Selected Strike: {selectedStrike}</Text>
-
-        <View style={styles.chainHeader}>
-          <View style={styles.headerCol}>
-            <Text style={styles.headerColText}>CALL LTP</Text>
-          </View>
-          <View style={[styles.headerCol, { minWidth: 80 }]} />
-          <View style={styles.headerCol}>
-            <Text style={styles.headerColText}>PUT LTP</Text>
-          </View>
+      {isLoading && (
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={Colors.primary} />
         </View>
+      )}
 
-        {strikes.map((strike) => {
-          const data = optionData[strike];
-          if (!data) return null;
-          return (
-            <TouchableOpacity
-              key={strike}
-              style={[
-                styles.chainRow,
-                strike === selectedStrike && styles.chainRowActive,
-              ]}
-              onPress={() => setSelectedStrike(strike)}
-            >
-              <View style={styles.sideCol}>
-                <Text style={styles.ltpText}>{data.ceLtp.toFixed(2)}</Text>
-                <Text style={[styles.changeText, { color: data.cePct >= 0 ? Colors.green : Colors.red }]}>
-                  {data.cePct >= 0 ? '+' : ''}{data.cePct}%
-                </Text>
-                <Text style={styles.oiText}>OI: {(data.ceOIVol).toLocaleString()}</Text>
-              </View>
+      {error && !isLoading && (
+        <View style={styles.centered}>
+          <Text style={styles.errorText}>{error}</Text>
+          <TouchableOpacity onPress={fetchChain} style={styles.retryBtn}>
+            <Text style={styles.retryText}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
-              <View style={styles.strikeCol}>
-                <Text style={styles.strikeText}>{strike.toLocaleString()}</Text>
-                <Text style={styles.pcrText}>PCR: {data.pcr.toFixed(2)}</Text>
-              </View>
+      {!isLoading && !error && chainData && (
+        <ScrollView showsVerticalScrollIndicator={false}>
+          <Text style={styles.strikeTitle}>
+            Selected Strike: {selectedStrike ?? '—'}
+          </Text>
 
-              <View style={styles.sideCol}>
-                <Text style={styles.ltpText}>{data.peLtp.toFixed(2)}</Text>
-                <Text style={[styles.changeText, { color: data.pePct >= 0 ? Colors.green : Colors.red }]}>
-                  {data.pePct >= 0 ? '+' : ''}{data.pePct}%
-                </Text>
-                <Text style={styles.oiText}>OI: {(data.peOIVol).toLocaleString()}</Text>
-              </View>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+          <View style={styles.chainHeader}>
+            <View style={styles.headerCol}>
+              <Text style={styles.headerColText}>CALL LTP</Text>
+            </View>
+            <View style={[styles.headerCol, { minWidth: 80 }]} />
+            <View style={styles.headerCol}>
+              <Text style={styles.headerColText}>PUT LTP</Text>
+            </View>
+          </View>
+
+          {chainData.strikes.map((strike: OptionStrike) => {
+            const pcr =
+              strike.call_oi && strike.put_oi && strike.call_oi > 0
+                ? (strike.put_oi / strike.call_oi).toFixed(2)
+                : '—';
+            return (
+              <TouchableOpacity
+                key={strike.strike_price}
+                style={[
+                  styles.chainRow,
+                  strike.strike_price === selectedStrike && styles.chainRowActive,
+                ]}
+                onPress={() => setSelectedStrike(strike.strike_price)}
+              >
+                <View style={styles.sideCol}>
+                  <Text style={styles.ltpText}>{strike.call_ltp?.toFixed(2) ?? '—'}</Text>
+                  <Text style={[styles.changeText, { color: (strike.call_change || 0) >= 0 ? Colors.green : Colors.red }]}>
+                    {(strike.call_change || 0) >= 0 ? '+' : ''}{strike.call_change?.toFixed(2) ?? '—'}</Text>
+                  <Text style={styles.oiText}>OI: {(strike.call_oi ?? 0).toLocaleString()}</Text>
+                </View>
+
+                <View style={styles.strikeCol}>
+                  <Text style={styles.strikeText}>{strike.strike_price.toLocaleString()}</Text>
+                  <Text style={styles.pcrText}>PCR: {pcr}</Text>
+                </View>
+
+                <View style={styles.sideCol}>
+                  <Text style={styles.ltpText}>{strike.put_ltp?.toFixed(2) ?? '—'}</Text>
+                  <Text style={[styles.changeText, { color: (strike.put_change || 0) >= 0 ? Colors.green : Colors.red }]}>
+                    {(strike.put_change || 0) >= 0 ? '+' : ''}{strike.put_change?.toFixed(2) ?? '—'}</Text>
+                  <Text style={styles.oiText}>OI: {(strike.put_oi ?? 0).toLocaleString()}</Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      )}
+
+      {!isLoading && !error && !chainData && (
+        <View style={styles.centered}>
+          <Text style={styles.emptyText}>No option chain data available</Text>
+        </View>
+      )}
 
       <View style={styles.footer} />
     </SafeAreaView>
@@ -193,4 +257,9 @@ const styles = StyleSheet.create({
   changeText: { fontSize: 11, marginTop: 2, fontWeight: '600' },
   oiText: { fontSize: 10, color: Colors.gray, marginTop: 2 },
   footer: { height: 8 },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
+  errorText: { fontSize: 14, color: Colors.red, textAlign: 'center', marginBottom: 12 },
+  retryBtn: { backgroundColor: Colors.primary, paddingHorizontal: 20, paddingVertical: 8, borderRadius: 8 },
+  retryText: { color: Colors.white, fontWeight: '600' },
+  emptyText: { fontSize: 14, color: Colors.textLight },
 });

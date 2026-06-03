@@ -1,11 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, Text } from 'react-native';
+import { View, Text, ActivityIndicator } from 'react-native';
 import Colors from '../constants/Colors';
+import { useAuthStore } from '../store';
 import LoginScreen from '../screens/auth/LoginScreen';
-import OtpScreen from '../screens/auth/OtpScreen';
 import DashboardScreen from '../screens/main/DashboardScreen';
 import PortfolioScreen from '../screens/main/PortfolioScreen';
 import OrdersScreen from '../screens/main/OrdersScreen';
@@ -23,39 +23,19 @@ const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
 function HomeIcon({ color }: { color: string }) {
-  return (
-    <View style={{ alignItems: 'center' }}>
-      <Text style={{ color, fontSize: 18 }}>Home</Text>
-    </View>
-  );
+  return <View style={{ alignItems: 'center' }}><Text style={{ color, fontSize: 18 }}>Home</Text></View>;
 }
 function PortfolioIcon({ color }: { color: string }) {
-  return (
-    <View style={{ alignItems: 'center' }}>
-      <Text style={{ color, fontSize: 18 }}>Port</Text>
-    </View>
-  );
+  return <View style={{ alignItems: 'center' }}><Text style={{ color, fontSize: 18 }}>Port</Text></View>;
 }
 function WatchlistIcon({ color }: { color: string }) {
-  return (
-    <View style={{ alignItems: 'center' }}>
-      <Text style={{ color, fontSize: 18 }}>Watch</Text>
-    </View>
-  );
+  return <View style={{ alignItems: 'center' }}><Text style={{ color, fontSize: 18 }}>Watch</Text></View>;
 }
 function OrdersIcon({ color }: { color: string }) {
-  return (
-    <View style={{ alignItems: 'center' }}>
-      <Text style={{ color, fontSize: 18 }}>Order</Text>
-    </View>
-  );
+  return <View style={{ alignItems: 'center' }}><Text style={{ color, fontSize: 18 }}>Order</Text></View>;
 }
 function AccountIcon({ color }: { color: string }) {
-  return (
-    <View style={{ alignItems: 'center' }}>
-      <Text style={{ color, fontSize: 18 }}>Acct</Text>
-    </View>
-  );
+  return <View style={{ alignItems: 'center' }}><Text style={{ color, fontSize: 18 }}>Acct</Text></View>;
 }
 
 function BottomTabs() {
@@ -76,19 +56,38 @@ function BottomTabs() {
 }
 
 export default function AppNavigator() {
+  const { isAuthenticated, isLoading, fetchMe } = useAuthStore();
+
+  useEffect(() => {
+    fetchMe();
+  }, []);
+
+  if (isLoading) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.primary }}>
+        <ActivityIndicator size="large" color={Colors.white} />
+        <Text style={{ color: Colors.white, marginTop: 12, fontSize: 16 }}>Loading...</Text>
+      </View>
+    );
+  }
+
   return (
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="Login" component={LoginScreen} />
-        <Stack.Screen name="Otp" component={OtpScreen} />
-        <Stack.Screen name="Main" component={BottomTabs} />
-        <Stack.Screen name="StockDetail" component={StockDetailScreen} />
-        <Stack.Screen name="OrderPlacement" component={OrderPlacementScreen} />
-        <Stack.Screen name="OptionChain" component={OptionChainScreen} />
-        <Stack.Screen name="IPO" component={IpoScreen} />
-        <Stack.Screen name="MutualFunds" component={MutualFundsScreen} />
-        <Stack.Screen name="SipCalculator" component={SipCalculatorScreen} />
-        <Stack.Screen name="MarketIndices" component={MarketIndicesScreen} />
+        {!isAuthenticated ? (
+          <Stack.Screen name="Login" component={LoginScreen} />
+        ) : (
+          <>
+            <Stack.Screen name="Main" component={BottomTabs} />
+            <Stack.Screen name="StockDetail" component={StockDetailScreen} />
+            <Stack.Screen name="OrderPlacement" component={OrderPlacementScreen} />
+            <Stack.Screen name="OptionChain" component={OptionChainScreen} />
+            <Stack.Screen name="IPO" component={IpoScreen} />
+            <Stack.Screen name="MutualFunds" component={MutualFundsScreen} />
+            <Stack.Screen name="SipCalculator" component={SipCalculatorScreen} />
+            <Stack.Screen name="MarketIndices" component={MarketIndicesScreen} />
+          </>
+        )}
       </Stack.Navigator>
     </NavigationContainer>
   );

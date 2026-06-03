@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,8 +10,19 @@ import {
   Alert,
 } from 'react-native';
 import Colors from '../../constants/Colors';
+import { useAuthStore } from '../../store';
 
 export default function ProfileScreen({ navigation }: any) {
+  const { user, logout, fetchMe, isAuthenticated } = useAuthStore();
+
+  useEffect(() => {
+    if (isAuthenticated) fetchMe();
+  }, [isAuthenticated]);
+
+  const initials = user ? user.username.slice(0, 2).toUpperCase() : 'U';
+  const username = user?.username || 'User';
+  const clientId = user ? `Client ID: ${user.id}` : 'Client ID: ---';
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor={Colors.primary} />
@@ -19,11 +30,11 @@ export default function ProfileScreen({ navigation }: any) {
         <View style={styles.header}>
           <View style={styles.userRow}>
             <View style={styles.avatar}>
-              <Text style={styles.avatarText}>JD</Text>
+              <Text style={styles.avatarText}>{initials}</Text>
             </View>
             <View style={styles.userInfo}>
-              <Text style={styles.userName}>John Doe</Text>
-              <Text style={styles.userCode}>Client ID: AB123456</Text>
+              <Text style={styles.userName}>{username}</Text>
+              <Text style={styles.userCode}>{clientId}</Text>
               <View style={styles.kycBadge}>
                 <Text style={styles.kycText}>KYC VERIFIED</Text>
               </View>
@@ -93,7 +104,10 @@ export default function ProfileScreen({ navigation }: any) {
               {
                 text: 'Logout',
                 style: 'destructive',
-                onPress: () => navigation.replace('Login'),
+                onPress: () => {
+                  logout();
+                  navigation.replace('Login');
+                },
               },
             ])
           }
